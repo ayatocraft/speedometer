@@ -44,4 +44,439 @@ input[type=range]{padding:0;border:0;background:none}
 .leaflet-tile{visibility:hidden;user-select:none}.leaflet-tile-loaded{visibility:inherit}
 .leaflet-tile-pane{z-index:200}.leaflet-overlay-pane{z-index:400}.leaflet-marker-pane{z-index:600}
 .leaflet-overlay-pane svg{position:absolute}
-.mk{width:18px;height:18px;border-radius:50%;
+.mk{width:18px;height:18px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 4px #0008}
+#st{font-size:13px;color:var(--sub);margin-top:8px;line-height:1.5}
+</style></head><body>
+
+<div id="sb"><span class="lbl">GPS</span><span class="ant" id="antG"><i></i><i></i><i></i><i></i></span><span class="lbl">加速度</span><span class="ant" id="antA"><i></i><i></i><i></i><i></i></span><b id="sbv">0 km/h</b></div>
+
+<div class="card">
+  <div class="lbl">速度の単位</div>
+  <div class="seg" id="su"><button data-u="kmh" class="on">km/h</button><button data-u="fth">ft/h</button><button data-u="ms">m/s</button><button data-u="mph">mph</button></div>
+  <div class="lbl">ゲージの種類</div>
+  <div class="seg" id="gm"><button data-m="arc" class="on">ゲージ</button><button data-m="car">メーター</button></div>
+  <div class="row" style="align-items:center;margin-bottom:6px"><span class="lbl" id="mxl" style="white-space:nowrap">最大値 (km/h)</span><input id="mxin" type="number" min="1" inputmode="decimal" placeholder="空欄=自動"></div>
+  <div class="gauge">
+    <svg viewBox="0 0 200 200">
+      <g id="arcg">
+        <circle cx="100" cy="100" r="80" fill="none" stroke="var(--bd)" stroke-width="14" stroke-linecap="round" stroke-dasharray="377 503" transform="rotate(135 100 100)"/>
+        <circle id="arc" cx="100" cy="100" r="80" fill="none" stroke="var(--ac)" stroke-width="14" stroke-linecap="round" stroke-dasharray="0 503" transform="rotate(135 100 100)"/>
+      </g>
+      <g id="carg" style="display:none">
+        <circle cx="100" cy="100" r="90" fill="none" stroke="var(--bd)" stroke-width="2" stroke-dasharray="424 566" transform="rotate(135 100 100)"/>
+        <g id="dial"></g>
+        <g id="needle"><line x1="100" y1="100" x2="172" y2="100" stroke="#e5484d" stroke-width="3" stroke-linecap="round"/><line x1="100" y1="100" x2="84" y2="100" stroke="#e5484d" stroke-width="3" stroke-linecap="round"/></g>
+        <circle cx="100" cy="100" r="7" fill="currentColor"/>
+      </g>
+    </svg>
+    <div class="big" id="big"><b id="spd">0</b><div id="spu">km/h</div></div>
+  </div>
+  <div class="grid">
+    <div><span class="lbl">最高速度</span><b id="mx">0</b></div>
+    <div><span class="lbl">平均速度</span><b id="av">0</b></div>
+    <div><span class="lbl">経過時間</span><b id="tm">00:00</b></div>
+  </div>
+  <div class="row"><button class="btn" id="go">GPS停止</button><button class="btn g" id="rs">リセット</button></div>
+  <div id="st">GPSを起動中…</div>
+</div>
+
+<div class="card">
+  <div class="lbl">距離の単位</div>
+  <div class="seg" id="du"><button data-u="m">m</button><button data-u="km" class="on">km</button><button data-u="ft">ft</button><button data-u="mi">mi</button></div>
+  <div class="grid">
+    <div><span class="lbl">計測距離</span><b id="trip">0</b></div>
+    <div><span class="lbl">GPS精度(±)</span><b id="ac">-</b></div>
+    <div><span class="lbl">高度</span><b id="alt">-</b></div>
+  </div>
+  <div class="row"><button class="btn" id="ms">距離測定を開始</button><button class="btn g" id="mr">距離リセット</button></div>
+</div>
+
+<div class="card">
+  <div class="lbl">加速度センサー(GPSが弱い時は推定測位に使用)</div>
+  <div class="grid" style="margin-top:6px">
+    <div><span class="lbl">加速度 m/s²</span><b id="am">-</b></div>
+    <div><span class="lbl">G</span><b id="ag">-</b></div>
+    <div><span class="lbl">最大 G</span><b id="agm">-</b></div>
+  </div>
+  <div class="row" style="align-items:center"><span class="lbl" id="sv" style="white-space:nowrap">感度 8</span><input id="sens" type="range" min="1" max="10" value="8"></div>
+  <div id="ss2" class="lbl" style="margin-top:4px">センサー: 未受信</div>
+</div>
+
+<div class="card">
+  <div class="lbl">残り距離(出発地 → 目的地の直線)</div>
+  <div class="row"><input id="q" placeholder="施設名・地名で検索"><button class="btn" id="sq">検索</button></div>
+  <div class="res" id="res" hidden></div>
+  <div class="lbl" style="margin-top:8px">地図タップ・検索結果の設定先</div>
+  <div class="seg" id="tp"><button data-m="dest" class="on">目的地</button><button data-m="start">出発地</button></div>
+  <div class="row"><input id="sl" placeholder="出発地 緯度,経度(空欄=現在地)"><button class="btn" id="ss">設定</button></div>
+  <div class="row"><input id="ll" placeholder="目的地 緯度,経度"><button class="btn" id="ds">設定</button></div>
+  <div style="margin:12px 0 4px;display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b id="dd" style="font-size:24px">-</b><span class="lbl" id="dx" style="text-align:right">目的地を設定してください</span></div>
+  <div class="bar"><i id="pb"></i></div>
+  <div style="display:flex;justify-content:space-between" class="lbl"><span id="pp">0%</span><span id="eta">ETA -</span></div>
+  <div id="map"></div>
+  <div class="row"><button class="btn g" style="flex:1" id="zi">＋</button><button class="btn g" style="flex:1" id="zo">－</button><button class="btn" style="flex:2" id="fl">追従: オン</button></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let su='kmh',du='km',gmode='arc',maxM=null,dk='';
+let cur=null,dest=null,sp=null,auto=null,last=null,trip=0,maxV=0,t0=Date.now(),v=0,sumV=0,nV=0;
+let aS=0,aMax=0,quiet=true,follow=true,recent=[],meas=false,aPk=8,rej=0,tap='dest',motionOn=false,bound=false;
+// GPS制御
+let gid=null,gpsOn=true,hi=true,retryT=null,geoErr='',t0g=Date.now(),permState='',lastWall=0,lastAcc=9999;
+// 慣性推定
+let gb=null,pE=0,pN=0,vE=0,vN=0,vF=0,lastHdg=0,lastM=0,ori=null,absSeen=false,lastUi=0;
+let gv=null,bias=[0,0,0],dvec=null,sens=8,srcName='';
+// 加速度の精度向上用
+let aLP=null,aMu=0,aVar=0,gyroM=0,gyB=[0,0,0],hasRot=false,afPrev=0,stillT=0,wl=null;
+
+// ---------- ステータスバー(アンテナ表示) ----------
+let lastMW=0;
+function setAnt(id,n){
+  const el=$(id);
+  el.style.setProperty('--c',n<=1?'#e5484d':n===2?'#f5a623':'var(--ok)');
+  el.querySelectorAll('i').forEach((x,i)=>x.classList.toggle('on',i<n));
+}
+function updSb(){
+  // GPS: 精度が良いほど本数が多い。未測位・4秒以上途切れで0本
+  let g=0;
+  if(last&&Date.now()-lastWall<=4000){g=lastAcc<=10?4:lastAcc<=30?3:lastAcc<=100?2:1}
+  else if(cur&&Date.now()-lastWall<=4000)g=1;
+  // 加速度: 受信が止まれば0本。加速度直接=+1、方位センサー=+1、ジャイロ=+1 を目安に最大4本
+  let a=0;
+  if(motionOn&&Date.now()-lastMW<1500){
+    a=1+(ori?1:0)+(srcName==='acceleration'?1:0)+(hasRot?1:0);
+    if(a>4)a=4;
+  }
+  setAnt('antG',g);setAnt('antA',a);
+  $('sbv').textContent=fs(v)+' '+SL[su];
+}
+setInterval(updSb,500);
+
+const SC={kmh:3.6,fth:3.28084*3600,ms:1,mph:2.236936},SL={kmh:'km/h',fth:'ft/h',ms:'m/s',mph:'mph'};
+const DC={m:1,km:.001,ft:3.28084,mi:1/1609.344};
+const fs=x=>{const s=x*SC[su];return su==='fth'?Math.round(s).toLocaleString():s.toFixed(su==='ms'?1:0)};
+const fd=x=>{const d=x*DC[du];return (du==='m'||du==='ft'?Math.round(d).toLocaleString():d.toFixed(du==='mi'?3:2))+' '+du};
+const R=6371008.8,rad=Math.PI/180;
+function hav(a,b){const dl=(b.lat-a.lat)*rad,dn=(b.lng-a.lng)*rad,h=Math.sin(dl/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function brg(a,b){const y=Math.sin((b.lng-a.lng)*rad)*Math.cos(b.lat*rad),x=Math.cos(a.lat*rad)*Math.sin(b.lat*rad)-Math.sin(a.lat*rad)*Math.cos(b.lat*rad)*Math.cos((b.lng-a.lng)*rad);return (Math.atan2(y,x)/rad+360)%360}
+const off=(b,e,n)=>({lat:b.lat+n/R/rad,lng:b.lng+e/(R*Math.cos(b.lat*rad))/rad});
+const dirs=['北','北東','東','南東','南','南西','西','北西'];
+const origin=()=>sp||auto;
+// GPSが使えない状態: 未測位 / 4秒以上途切れ / 精度が±100mより悪い
+const gpsLost=()=>!last||Date.now()-lastWall>4000||lastAcc>100;
+const dzf=()=>0.5-0.045*sens; // 感度が高いほど小さい加速度も拾う
+
+// ---------- ゲージ ----------
+function getMax(){
+  if(maxM)return maxM;
+  const Ls=gmode==='car'?[55.6,83.3,138.9,277.8]:[8.33,16.7,27.8,41.7,69.4,111,278];
+  return Ls.find(x=>x>=v)||278;
+}
+function niceStep(x){const raw=x/8,p=10**Math.floor(Math.log10(raw)),f=raw/p;return (f<1.5?1:f<3?2:f<7?5:10)*p}
+function drawDial(mx){
+  const top=mx*SC[su],step=niceStep(top);let h='';
+  const pt=(f,r)=>{const t=(135+f*270)*rad;return [100+r*Math.cos(t),100+r*Math.sin(t)]};
+  for(let k=0;k*step/2<=top+1e-9;k++){
+    const val=k*step/2,f=val/top,maj=k%2===0,red=f>.85;
+    const [x1,y1]=pt(f,maj?78:84),[x2,y2]=pt(f,90);
+    h+='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+(red?'#e5484d':'currentColor')+'" stroke-width="'+(maj?2.5:1)+'"/>';
+    if(maj){
+      const rv=Math.round(val*1e6)/1e6,lab=su==='fth'?Math.round(rv).toLocaleString():String(rv);
+      const [tx,ty]=pt(f,64);
+      h+='<text x="'+tx+'" y="'+ty+'" text-anchor="middle" dominant-baseline="middle" font-size="'+(lab.length>5?6:lab.length>3?8:10)+'" fill="'+(red?'#e5484d':'currentColor')+'">'+lab+'</text>';
+    }
+  }
+  $('dial').innerHTML=h;
+}
+function applyMode(){
+  $('arcg').style.display=gmode==='arc'?'':'none';
+  $('carg').style.display=gmode==='car'?'':'none';
+  $('big').className='big'+(gmode==='car'?' car':'');
+  dk='';upd();
+}
+function syncMax(){
+  $('mxl').textContent='最大値 ('+SL[su]+')';
+  $('mxin').value=maxM?+(maxM*SC[su]).toPrecision(4):'';
+}
+
+// ---------- 地図 ----------
+let map=null,um=null,dm=null,sm=null,line=null,baseLine=null,track=null;
+const icon=c=>L.divIcon({className:'',html:'<div class="mk" style="background:'+c+'"></div>',iconSize:[18,18],iconAnchor:[9,9]});
+try{
+  map=L.map('map',{zoomControl:false,attributionControl:false}).setView([35.681,139.767],12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+  baseLine=L.polyline([],{color:'#8b96a5',weight:2}).addTo(map);
+  track=L.polyline([],{color:'#0a84ff',weight:4}).addTo(map);
+  line=L.polyline([],{color:'#22a06b',weight:3,dashArray:'6 8'}).addTo(map);
+  map.on('click',e=>setPt(tap,e.latlng.lat,e.latlng.lng));
+  map.dragging.disable();
+}catch(e){}
+function mark(m,pt,c){if(!map||!pt)return m;if(m)m.setLatLng([pt.lat,pt.lng]);else m=L.marker([pt.lat,pt.lng],{icon:icon(c)}).addTo(map);return m}
+function updMap(first){
+  if(!map||!cur)return;
+  um=mark(um,cur,'#0a84ff');track.addLatLng([cur.lat,cur.lng]);
+  if(follow)map.setView([cur.lat,cur.lng],first?16:map.getZoom(),{animate:false});
+}
+function setPt(kind,lat,lng){
+  if(isNaN(lat)||isNaN(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return;
+  if(kind==='start'){sp={lat,lng};$('sl').value=lat.toFixed(5)+','+lng.toFixed(5)}
+  else{dest={lat,lng};$('ll').value=lat.toFixed(5)+','+lng.toFixed(5);if(!sp&&cur)auto={...cur}}
+  sm=mark(sm,origin(),'#22a06b');dm=mark(dm,dest,'#e5484d');upd();
+}
+function clearStart(){sp=null;$('sl').value='';if(cur)auto={...cur};sm=mark(sm,origin(),'#22a06b');upd()}
+
+// ---------- 表示更新 ----------
+function upd(){
+  $('spu').textContent=SL[su];updSb();
+  $('spd').textContent=fs(v);$('mx').textContent=fs(maxV);$('av').textContent=nV?fs(sumV/nV):'0';
+  const mx=getMax(),fr=Math.min(v/mx,1),k=mx+su+gmode;
+  if(k!==dk){dk=k;if(gmode==='car')drawDial(mx)}
+  $('arc').setAttribute('stroke-dasharray',(fr*377)+' 503');
+  $('needle').style.transform='rotate('+(135+fr*270)+'deg)';
+  $('trip').textContent=fd(trip);
+  const o=origin();
+  if(dest&&o&&baseLine)baseLine.setLatLngs([[o.lat,o.lng],[dest.lat,dest.lng]]);
+  if(dest&&cur){
+    const rem=hav(cur,dest),tot=o?hav(o,dest):0;
+    const p=tot>5?Math.max(0,Math.min(1,1-rem/tot)):0;
+    $('dd').textContent='残り '+fd(rem);
+    $('pb').style.width=(p*100)+'%';$('pp').textContent=Math.round(p*100)+'%';
+    const b=brg(cur,dest);$('dx').textContent='全体 '+fd(tot)+' / 方位 '+Math.round(b)+'° '+dirs[Math.round(b/45)%8];
+    const m=recent.length?recent.reduce((a,b)=>a+b,0)/recent.length:0;
+    if(m>0.8){const s=Math.round(rem/m);$('eta').textContent='ETA '+(s>=3600?Math.floor(s/3600)+'時間':'')+Math.floor(s%3600/60)+'分'}else $('eta').textContent='ETA -';
+    if(line)line.setLatLngs([[cur.lat,cur.lng],[dest.lat,dest.lng]]);
+  }else if(dest){$('dd').textContent='位置待ち…'}
+}
+
+// ---------- GPS ----------
+function onPos(p){
+  const c=p.coords,t=p.timestamp,n={lat:c.latitude,lng:c.longitude},acc=c.accuracy;
+  geoErr='';lastWall=Date.now();lastAcc=acc;
+  $('ac').textContent=Math.round(acc)+' m';
+  $('alt').textContent=c.altitude!=null?Math.round(c.altitude)+' m':'-';
+  // 精度が悪い測位(Wi-Fi・基地局)は位置の初期値だけ使い、速度は加速度センサーに任せる
+  if(acc>100){
+    if(!cur){cur=n;gb={...n};pE=pN=0;if(!auto){auto={...n};sm=mark(sm,origin(),'#22a06b')}updMap(true);upd()}
+    $('st').textContent='GPS 低精度 ±'+Math.round(acc)+'m(屋外で精度が上がります)'+(motionOn?' → 速度は加速度センサーで推定':'');
+    return;
+  }
+  const dopp=c.speed!=null&&!isNaN(c.speed);
+  let s=dopp?c.speed:null,d=0,dt=0;
+  if(last){d=hav(last.p,n);dt=(t-last.t)/1000}
+  if(s==null)s=(last&&acc<=50&&dt>0)?d/dt:v;
+  if(last&&d/Math.max(dt,1)>120)d=0;
+  // あり得ない速度の飛びは除外(4回続けば実際の変化として採用)
+  if(s>120||(last&&dt>0&&dt<10&&Math.abs(s-v)>(aPk+6)*Math.max(dt,1))){if(++rej<4)return;s=Math.min(s,120)}
+  rej=0;
+  if(s<0.5&&quiet)s=0;
+  if(meas&&last&&dt>0){
+    if(dopp){if(s>0.5)trip+=s*Math.min(dt,5)}
+    else if(acc<=30&&d>Math.max(2,acc*.4)&&(s>0.6||!quiet))trip+=d;
+  }
+  // 進行方向: GPSの方位が無い時は位置の差分から求める
+  const bh=(last&&d>3&&s>1)?brg(last.p,n)*rad:null;
+  const first=!cur;
+  last={p:n,t};cur=n;v=s;
+  gb={...n};pE=pN=0;
+  if(c.heading!=null&&!isNaN(c.heading))lastHdg=c.heading*rad;
+  else if(bh!=null)lastHdg=bh;
+  vF=s;afPrev=0;vE=s*Math.sin(lastHdg);vN=s*Math.cos(lastHdg);
+  if(s>maxV)maxV=s;
+  if(s>0.5){sumV+=s;nV++}
+  recent.push(s);if(recent.length>10)recent.shift();
+  if(!auto){auto={...n};sm=mark(sm,origin(),'#22a06b')}
+  $('st').textContent='GPS 測位中 ±'+Math.round(acc)+'m'+(dopp?'(ドップラー速度)':'(位置差分)');
+  updMap(first);upd();
+}
+function stopWatch(){if(gid!=null)navigator.geolocation.clearWatch(gid);gid=null;clearTimeout(retryT)}
+function startGeo(){
+  if(!navigator.geolocation){geoErr='この端末は位置情報に対応していません';return}
+  stopWatch();gpsOn=true;
+  gid=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:hi,maximumAge:hi?0:30000,timeout:hi?15000:30000});
+  $('go').textContent='GPS停止';
+}
+function onErr(e){
+  if(e.code===1){geoErr='位置情報が拒否されました。ブラウザ/OSの設定で許可し、「GPS開始」を押してください';stopWatch();gpsOn=false;$('go').textContent='GPS開始';return}
+  geoErr=(e.code===3?'タイムアウト':'位置を取得できません')+(hi?'(低精度モードで再試行)':'(高精度モードで再試行)');
+  stopWatch();hi=!hi;retryT=setTimeout(startGeo,hi?3000:100);
+}
+function stopGeo(){stopWatch();gpsOn=false;$('go').textContent='GPS開始'}
+if(navigator.permissions&&navigator.permissions.query){
+  navigator.permissions.query({name:'geolocation'}).then(r=>{permState=r.state;r.onchange=()=>permState=r.state}).catch(()=>{});
+}
+
+// ---------- 加速度・方位センサー ----------
+function world(ax,ay,az){
+  if(!ori)return null;
+  const A=ori.a,B=ori.b,G=ori.g,cA=Math.cos(A),sA=Math.sin(A),cB=Math.cos(B),sB=Math.sin(B),cG=Math.cos(G),sG=Math.sin(G);
+  return [(cA*cG-sA*sB*sG)*ax+(-cB*sA)*ay+(cG*sA*sB+cA*sG)*az,
+          (cG*sA+cA*sB*sG)*ax+(cA*cB)*ay+(sA*sG-cA*cG*sB)*az];
+}
+function onOri(e){
+  if(e.beta==null)return;
+  let al=e.alpha;
+  if(e.webkitCompassHeading!=null)al=(360-e.webkitCompassHeading)%360;
+  else if(absSeen&&!e.absolute)return;
+  if(al==null)return;
+  ori={a:al*rad,b:e.beta*rad,g:e.gamma*rad};
+}
+function onMotion(e){
+  // --- 時間間隔: センサー自身の値を優先(ms/秒どちらでも対応) ---
+  const now=performance.now();
+  let dt=(now-lastM)/1000;lastM=now;
+  const iv=e.interval;
+  if(iv>0){const d=iv>=1?iv/1000:iv;if(d<.2)dt=d}
+  dt=Math.min(Math.max(dt,0),.1);
+  // --- 重力成分: 加減速中は遅く、静止中は速く追従(加速を重力と誤認しない) ---
+  const ag=e.accelerationIncludingGravity,al=e.acceleration;
+  if(ag&&ag.x!=null){
+    const g0=[ag.x||0,ag.y||0,ag.z||0],k=Math.min(1,dt/(quiet?.4:3));
+    gv=gv?gv.map((x,i)=>x+(g0[i]-x)*k):g0;
+  }
+  let l;
+  if(al&&al.x!=null){l=[al.x||0,al.y||0,al.z||0];srcName='acceleration'}
+  else if(ag&&ag.x!=null&&gv){l=[ag.x-gv[0],ag.y-gv[1],ag.z-gv[2]];srcName='重力分離'}
+  else return;
+  motionOn=true;lastMW=Date.now();
+  // --- ジャイロ(deg/s: alpha=Z軸, beta=X軸, gamma=Y軸) ---
+  const rr=e.rotationRate;
+  hasRot=!!(rr&&rr.alpha!=null);
+  const rv=hasRot?[rr.alpha||0,rr.beta||0,rr.gamma||0]:[0,0,0];
+  gyroM=Math.hypot(rv[0],rv[1],rv[2])*rad;
+  // --- ローパスフィルタ(時定数 約50ms)でノイズ除去 ---
+  const kf=Math.min(1,dt/.05);
+  aLP=aLP?aLP.map((x,i)=>x+(l[i]-x)*kf):l.slice();
+  // --- 静止判定: 加速度のばらつきとジャイロの両方が小さい状態 ---
+  const mr=Math.hypot(aLP[0],aLP[1],aLP[2]),kv=Math.min(1,dt/.6);
+  aMu+=(mr-aMu)*kv;aVar+=((mr-aMu)*(mr-aMu)-aVar)*kv;
+  stillT=(Math.sqrt(aVar)<.05&&gyroM<.06)?stillT+dt:0;
+  // --- 静止中にゼロ点のずれ(加速度・ジャイロのバイアス)を学習 ---
+  if(stillT>.8&&vF<1.5){
+    const bk=Math.min(1,dt/2);
+    bias=bias.map((b,i)=>b+(aLP[i]-b)*bk);
+    gyB=gyB.map((b,i)=>b+(rv[i]-b)*bk);
+  }
+  const lc=aLP.map((x,i)=>x-bias[i]);
+  const m0=Math.hypot(lc[0],lc[1],lc[2]);
+  aS=aS*.5+m0*.5;aPk=Math.max(5,aPk*.995,m0);
+  quiet=aS<.35;
+  $('am').textContent=aS.toFixed(2);
+  const g=aS/9.80665;$('ag').textContent=g.toFixed(2);
+  if(g>aMax){aMax=g;$('agm').textContent=g.toFixed(2)}
+  if(dt<=0||!gpsLost()){afPrev=0;return}
+  // ---- GPSが使えない間は加速度から速度・位置を推定(車両モデル) ----
+  const dz=dzf(),soft=a=>Math.abs(a)<dz?0:a-Math.sign(a)*dz; // ソフト不感帯
+  let af=null;
+  const w=world(lc[0],lc[1],lc[2]);
+  if(w){
+    const sh=Math.sin(lastHdg),ch=Math.cos(lastHdg);
+    af=w[0]*sh+w[1]*ch;          // 進行方向の加速度
+    const lat=w[0]*ch-w[1]*sh;   // 右向きの加速度(カーブの遠心力)
+    if(hasRot&&ori){
+      // 鉛直軸まわりの回転速度で進行方向を更新(左回りが正 → 方位は減る)
+      const B=ori.b,G=ori.g;
+      let wz=(-Math.cos(B)*Math.sin(G)*(rv[1]-gyB[1])+Math.sin(B)*(rv[2]-gyB[2])+Math.cos(B)*Math.cos(G)*(rv[0]-gyB[0]))*rad;
+      if(Math.abs(wz)<.004)wz=0;
+      lastHdg-=wz*dt;
+    }else if(vF>2){lastHdg+=lat/vF*dt}  // ジャイロ無し: 横加速度/速度で旋回を推定
+  }else if(gv){
+    // 方位センサーが無い場合: 水平方向の最初の加速を「進行方向」とみなす簡易モード
+    const gm=Math.hypot(gv[0],gv[1],gv[2])||1,u=[gv[0]/gm,gv[1]/gm,gv[2]/gm];
+    const dot=lc[0]*u[0]+lc[1]*u[1]+lc[2]*u[2];
+    const h=[lc[0]-dot*u[0],lc[1]-dot*u[1],lc[2]-dot*u[2]],hm=Math.hypot(h[0],h[1],h[2]);
+    if(!dvec&&hm>.6)dvec=[h[0]/hm,h[1]/hm,h[2]/hm];
+    if(dvec)af=h[0]*dvec[0]+h[1]*dvec[1]+h[2]*dvec[2];
+  }else return;
+  if(af!=null){
+    const a=soft(af);
+    vF=Math.max(0,vF+(afPrev+a)*.5*dt);afPrev=a;  // 台形積分
+    vF*=Math.exp(-dt/90);                          // ゆるやかなドリフト抑制
+  }
+  if(stillT>1.2&&vF<2.5){vF=0;afPrev=0}            // 静止中は速度を0に戻す
+  vE=vF*Math.sin(lastHdg);vN=vF*Math.cos(lastHdg);
+  pE+=vE*dt;pN+=vN*dt;
+  const s=vF;
+  v=s;if(s>maxV)maxV=s;
+  if(s>.5){sumV+=s;nV++}
+  if(meas&&s>.3)trip+=s*dt;
+  if(gb)cur=off(gb,pE,pN);
+  if(now-lastUi>250){lastUi=now;recent.push(s);if(recent.length>10)recent.shift();updMap(false);upd()}
+}
+async function keepAwake(){
+  try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
+async function initMotion(){
+  if(bound)return;
+  try{
+    for(const E of [window.DeviceMotionEvent,window.DeviceOrientationEvent]){
+      if(E&&typeof E.requestPermission==='function'){if(await E.requestPermission()!=='granted')return}
+    }
+    addEventListener('devicemotion',onMotion);
+    addEventListener('deviceorientation',onOri);
+    addEventListener('deviceorientationabsolute',e=>{absSeen=true;onOri(e)});
+    bound=true;
+  }catch(e){}
+}
+
+// ---------- その他 ----------
+function reset(){
+  trip=0;maxV=0;sumV=0;nV=0;t0=Date.now();aMax=0;recent=[];$('agm').textContent='-';
+  if(track)track.setLatLngs([]);
+  if(dest&&cur&&!sp)auto={...cur};
+  v=0;upd();
+}
+async function search(){
+  const q=$('q').value.trim();if(!q)return;
+  const r=$('res');r.hidden=false;r.innerHTML='<div>検索中…</div>';
+  try{
+    let u='https://nominatim.openstreetmap.org/search?format=json&limit=6&accept-language=ja&q='+encodeURIComponent(q);
+    if(cur)u+='&viewbox='+[cur.lng-.5,cur.lat+.5,cur.lng+.5,cur.lat-.5].join(',');
+    const j=await (await fetch(u)).json();
+    if(!j.length){r.innerHTML='<div>見つかりません</div>';return}
+    r.innerHTML='';
+    j.forEach(x=>{const d=document.createElement('div');d.textContent=x.display_name;d.onclick=()=>{r.hidden=true;setPt(tap,+x.lat,+x.lon)};r.appendChild(d)});
+  }catch(e){r.innerHTML='<div>検索できません(ネットワークを確認してください)</div>'}
+}
+function setFollow(f){
+  follow=f;$('fl').textContent='追従: '+(f?'オン':'オフ');$('fl').className='btn'+(f?'':' g');
+  if(!map)return;
+  if(f){map.dragging.disable();if(cur)map.setView([cur.lat,cur.lng],map.getZoom(),{animate:false})}else map.dragging.enable();
+}
+const tog=(id,fn)=>document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{fn(b);document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.toggle('on',x===b))});
+tog('su',b=>{su=b.dataset.u;syncMax();upd()});
+tog('du',b=>{du=b.dataset.u;upd()});
+tog('tp',b=>{tap=b.dataset.m});
+tog('gm',b=>{gmode=b.dataset.m;applyMode()});
+$('mxin').oninput=()=>{const x=parseFloat($('mxin').value);maxM=x>0?x/SC[su]:null;dk='';upd()};
+$('sens').oninput=()=>{sens=+$('sens').value;$('sv').textContent='感度 '+sens};
+$('go').onclick=()=>{if(gpsOn&&gid!=null)stopGeo();else{hi=true;geoErr='';t0g=Date.now();startGeo()}};
+$('rs').onclick=reset;
+$('ms').onclick=()=>{meas=!meas;$('ms').textContent=meas?'一時停止':'距離測定を再開';$('ms').className='btn'+(meas?' g':'')};
+$('mr').onclick=()=>{trip=0;upd()};
+$('ds').onclick=()=>{const m=$('ll').value.split(/[,\s]+/).map(parseFloat);setPt('dest',m[0],m[1])};
+$('ss').onclick=()=>{const s=$('sl').value.trim();if(!s){clearStart();return}const m=s.split(/[,\s]+/).map(parseFloat);setPt('start',m[0],m[1])};
+$('sq').onclick=search;$('q').onkeydown=e=>{if(e.key==='Enter')search()};
+$('zi').onclick=()=>map&&map.zoomIn();$('zo').onclick=()=>map&&map.zoomOut();
+$('fl').onclick=()=>setFollow(!follow);
+setInterval(()=>{
+  const s=Math.floor((Date.now()-t0)/1000);$('tm').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  $('ss2').textContent='センサー: '+(motionOn?'加速度 受信中('+srcName+')':'加速度 未受信(画面をタップして許可。HTTPS必須)')+' / 方位 '+(ori?'OK':'なし(簡易モード)')+' / ジャイロ '+(hasRot?'OK':'なし');
+  if(gpsLost()&&lastAcc<=100||!last&&lastAcc>=9999){
+    const t=[];
+    if(!window.isSecureContext)t.push('⚠安全でない接続(file://等)のため位置情報が使えない場合があります。HTTPSかlocalhostで開いてください。');
+    if(permState==='denied')t.push('GPSに接続できていません: 位置情報が拒否されています。ブラウザ/OSの設定で許可してください。');
+    else if(geoErr)t.push('GPSに接続できていません: '+geoErr);
+    else if(!gpsOn)t.push('GPSは停止中です(「GPS開始」で再開)。');
+    else t.push('GPS測位待ち '+Math.floor((Date.now()-t0g)/1000)+'秒(屋外・空が見える場所で)');
+    t.push(motionOn&&(ori||gv)?'→ 加速度センサーで推定中(誤差が大きいので参考値)':'→ 加速度センサーも使えません');
+    $('st').textContent=t.join(' ');
+    if(lastAcc>=9999)$('ac').textContent='推定';
+  }
+},1000);
+document.addEventListener('click',()=>{initMotion();keepAwake()});
+if(!(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'))initMotion();
+startGeo();applyMode();
+</script></body></html>
