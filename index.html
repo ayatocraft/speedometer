@@ -417,7 +417,7 @@ setInterval(()=>{
   if(gpsLost()&&lastAcc<=100||!last&&lastAcc>=9999){
     const t=[];
     if(!window.isSecureContext)t.push('⚠安全でない接続(file://等)のため位置情報が使えない場合があります。HTTPSかlocalhostで開いてください。');
-    if(permState==='denied')t.push('位置情報が拒否されています。ブラウザ/OSの設定で許可してください。');
+    if(permState==='denied')t.push('位置情報が拒否されているか接続できません。ブラウザ/OSの設定で許可するか空の見える場所に移動してください。');
     else if(geoErr)t.push('GPS: '+geoErr);
     else if(gpsOn)t.push('GPS測位待ち '+Math.floor((Date.now()-t0g)/1000)+'秒(屋外・空が見える場所で)');
     t.push(motionOn&&(ori||gv)?'→ 加速度センサーで推定中(誤差が大きいので参考値)':'→ 加速度センサーも使えません');
