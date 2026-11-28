@@ -35,6 +35,7 @@ input{flex:1;min-width:0;border:1px solid var(--bd);background:var(--bg);color:v
 .leaflet-overlay-pane svg{position:absolute}
 .mk{width:18px;height:18px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 4px #0008}
 #st{font-size:13px;color:var(--sub);margin-top:6px}
+.res{border:1px solid var(--bd);border-radius:10px;margin-top:6px;max-height:180px;overflow:auto}.res div{padding:9px;font-size:14px;border-bottom:1px solid var(--bd)}
 </style></head><body>
 
 <div class="card">
@@ -58,10 +59,11 @@ input{flex:1;min-width:0;border:1px solid var(--bd);background:var(--bg);color:v
   <div class="lbl">距離の単位</div>
   <div class="seg" id="du"><button data-u="m">m</button><button data-u="km" class="on">km</button><button data-u="ft">ft</button><button data-u="mi">mi</button></div>
   <div class="grid">
-    <div><span class="lbl">走行距離</span><b id="trip">0</b></div>
+    <div><span class="lbl">計測距離</span><b id="trip">0</b></div>
     <div><span class="lbl">精度(±)</span><b id="ac">-</b></div>
     <div><span class="lbl">高度</span><b id="alt">-</b></div>
   </div>
+  <div class="row"><button class="btn" id="ms">距離測定を開始</button><button class="btn g" id="mr">距離リセット</button></div>
 </div>
 
 <div class="card">
@@ -75,6 +77,7 @@ input{flex:1;min-width:0;border:1px solid var(--bd);background:var(--bg);color:v
 
 <div class="card">
   <div class="lbl">目的地までの直線距離</div>
+  <div class="row"><input id="q" placeholder="施設名・地名で検索"><button class="btn" id="sq">検索</button></div><div class="res" id="res" hidden></div>
   <div class="row"><input id="ll" placeholder="緯度,経度 (例 35.6586,139.7454)" inputmode="text"><button class="btn" id="set">設定</button></div>
   <div class="row"><button class="btn g" style="flex:1" id="ctr">地図の中心を目的地に</button></div>
   <div style="margin:12px 0 4px;display:flex;justify-content:space-between;align-items:baseline"><b id="dd" style="font-size:24px">-</b><span class="lbl" id="dx">地図をタップしても設定できます</span></div>
@@ -88,7 +91,7 @@ input{flex:1;min-width:0;border:1px solid var(--bd);background:var(--bg);color:v
 <script>
 const $=id=>document.getElementById(id);
 let su='kmh',du='km',cur=null,dest=null,d0=0,last=null,trip=0,maxV=0,t0=null,tmr=null,run=false,gid=null,v=0,sumV=0,nV=0;
-let aS=0,aMax=0,quiet=true,follow=true,recent=[];
+let aS=0,aMax=0,quiet=true,follow=true,recent=[],meas=false,aPk=8,rej=0;
 const SC={kmh:3.6,fth:3.28084*3600,ms:1,mph:2.236936},SL={kmh:'km/h',fth:'ft/h',ms:'m/s',mph:'mph'};
 const DC={m:1,km:.001,ft:3.28084,mi:1/1609.344};
 const fs=x=>{const s=x*SC[su];return su==='fth'?Math.round(s).toLocaleString():s.toFixed(su==='ms'?1:0)};
@@ -144,8 +147,13 @@ function onPos(p){
   if(last){d=hav(last.p,n);const dt=(t-last.t)/1000;if(s==null||isNaN(s))s=dt>0?d/dt:0}
   else if(s==null||isNaN(s))s=0;
   // 加速度センサーも使って停止判定(GPSのふらつき対策)
+  if(c.accuracy>40){$('st').textContent='GPS精度が低い(±'+Math.round(c.accuracy)+'m)';return}
+  const dt=last?(t-last.t)/1000:0;
+  if(last&&d/Math.max(dt,1)>120)d=0;
+  if(s>120||(last&&dt<10&&Math.abs(s-v)>(aPk+4)*Math.max(dt,1))){if(++rej<4)return;s=Math.min(s,120)}
+  rej=0;
   if(s<0.6&&quiet)s=0;
-  if(c.accuracy<=50&&d>Math.max(2,c.accuracy*.4)&&(s>0.6||!quiet))trip+=d;
+  if(meas&&d>Math.max(2,c.accuracy*.4)&&(s>0.6||!quiet))trip+=d;
   last={p:n,t};cur=n;v=s;
   if(s>maxV)maxV=s;
   if(s>0.6){sumV+=s;nV++}
@@ -165,7 +173,7 @@ function onMotion(e){
   const a=e.acceleration&&e.acceleration.x!=null?e.acceleration:null;
   if(!a)return;
   const m=Math.hypot(a.x||0,a.y||0,a.z||0);
-  aS=aS*.8+m*.2;
+  aS=aS*.8+m*.2;aPk=Math.max(5,aPk*.995,m);
   quiet=aS<.35;
   $('am').textContent=aS.toFixed(2);
   const g=aS/9.80665;$('ag').textContent=g.toFixed(2);
@@ -198,6 +206,21 @@ function reset(){
 document.querySelectorAll('#su button').forEach(b=>b.onclick=()=>{su=b.dataset.u;document.querySelectorAll('#su button').forEach(x=>x.classList.toggle('on',x===b));upd()});
 document.querySelectorAll('#du button').forEach(b=>b.onclick=()=>{du=b.dataset.u;document.querySelectorAll('#du button').forEach(x=>x.classList.toggle('on',x===b));upd()});
 $('go').onclick=start;$('rs').onclick=reset;
+$('ms').onclick=()=>{meas=!meas;$('ms').textContent=meas?'一時停止':'距離測定を再開';$('ms').className='btn'+(meas?' g':'')};
+$('mr').onclick=()=>{trip=0;upd()};
+async function search(){
+ const q=$('q').value.trim();if(!q)return;
+ const r=$('res');r.hidden=false;r.innerHTML='<div>検索中…</div>';
+ try{
+  let u='https://nominatim.openstreetmap.org/search?format=json&limit=6&accept-language=ja&q='+encodeURIComponent(q);
+  if(cur)u+='&viewbox='+[cur.lng-.5,cur.lat+.5,cur.lng+.5,cur.lat-.5].join(',');
+  const j=await (await fetch(u)).json();
+  if(!j.length){r.innerHTML='<div>見つかりません</div>';return}
+  r.innerHTML='';
+  j.forEach(x=>{const d=document.createElement('div');d.textContent=x.display_name;d.onclick=()=>{r.hidden=true;setDest(+x.lat,+x.lon);map.setView([+x.lat,+x.lon],15);follow=false};r.appendChild(d)});
+ }catch(e){r.innerHTML='<div>検索できません(公開ページでは外部通信が制限されます。HTMLファイルとして開いてください)</div>'}
+}
+$('sq').onclick=search;$('q').onkeydown=e=>{if(e.key==='Enter')search()};
 $('set').onclick=()=>{const m=$('ll').value.split(/[,\s]+/).map(parseFloat);setDest(m[0],m[1])};
 $('ctr').onclick=()=>{if(map){const c=map.getCenter();setDest(c.lat,c.lng)}};
 $('zi').onclick=()=>map&&map.zoomIn();$('zo').onclick=()=>map&&map.zoomOut();
